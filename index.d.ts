@@ -184,7 +184,7 @@ export type AwsLambdaRuntimeManagement =
       arn?: AwsArn;
     };
 /**
- * Lambda timeout in seconds (1-1800).
+ * Lambda timeout in seconds (1-5400). Functions without capacityProvider allow up to 1800.
  * @default 6
  * @see https://www.serverless.com/framework/docs/providers/aws/guide/functions#configuration
  */
@@ -954,6 +954,32 @@ export interface AWS {
                * Consumer group ID for the Kafka consumer.
                */
               consumerGroupId?: string;
+              /**
+               * How Lambda reads the topic: stream (default) reads each partition in order with a consumer group; queue reads it with a Kafka share group, so many pollers process one partition at once, unordered. Queue mode needs Apache Kafka 4.2 or later with share groups enabled, and doesn't take startingPosition, startingPositionTimestamp or maximumBatchingWindow. Any case.
+               * @see https://docs.aws.amazon.com/lambda/latest/dg/polling-kafka-queue.html
+               * @example 'queue'
+               */
+              consumptionMode?: string;
+              /**
+               * Destination configuration for failed batches.
+               */
+              destinations?: {
+                /**
+                 * Destination target for failed batch records.
+                 */
+                onFailure:
+                  | AwsArnString
+                  | (
+                      | {
+                          arn: AwsCfFunction;
+                          [k: string]: unknown;
+                        }
+                      | {
+                          arn: AwsArnString;
+                          [k: string]: unknown;
+                        }
+                    );
+              };
               filterPatterns?: FilterPatterns;
               /**
                * Provisioned mode for the event source mapping — dedicated event pollers with min/max bounds and optional poller group. Set to false to disable provisioned mode on an existing mapping.
@@ -1955,6 +1981,11 @@ export interface AWS {
        */
       snapStart?: boolean;
       layers?: AwsLambdaLayers;
+      /**
+       * AWS Systems Manager Cloud Extensions for this function, merged into provider.cloudExtensions by extension ID: false drops all of them, an extension ID set to false drops one, profile attaches an existing profile instead.
+       * @see https://www.serverless.com/framework/docs/providers/aws/guide/cloud-extensions
+       */
+      cloudExtensions?: unknown;
       logRetentionInDays?: AwsLogRetentionInDays;
       logDataProtectionPolicy?: AwsLogDataProtectionPolicy;
       logs?: AwsLambdaLoggingConfiguration;
@@ -2974,6 +3005,69 @@ export interface AWS {
      */
     lambdaHashingVersion?: "20200924" | "20201221";
     layers?: AwsLambdaLayers;
+    /**
+     * AWS Systems Manager Cloud Extensions for every function: extension IDs, such as aws:parameterstore, or profile to attach an existing profile.
+     * @see https://www.serverless.com/framework/docs/providers/aws/guide/cloud-extensions
+     */
+    cloudExtensions?: {
+      /**
+       * An existing Cloud Extensions profile to attach, by name or Id. Excludes extension IDs at the same level.
+       */
+      profile?: string | AwsCfFunction;
+      /**
+       * One Cloud Extensions extension: the Framework creates a profile entry for it.
+       *
+       * This interface was referenced by `undefined`'s JSON-Schema definition
+       * via the `patternProperty` "^[a-z0-9]{3,16}:[a-z][a-z0-9]+([_-][a-z0-9]+)*$".
+       */
+      [k: string]: {
+        /**
+         * Extension version selector: a range such as 1.x.x or 1.2.x follows new releases automatically, an exact version such as 1.2.3 pins it.
+         * @default AWS's default for a new entry
+         */
+        version?: unknown;
+        /**
+         * Capabilities to approve, exactly as listed. When omitted, the Framework approves the extension's required capabilities.
+         */
+        approve?: string[];
+        /**
+         * Extension settings, passed to the profile entry as they are.
+         */
+        settings?: {
+          [k: string]: unknown;
+        };
+        /**
+         * IAM settings of this extension.
+         */
+        iam?: {
+          /**
+           * The role the extension calls AWS with: an object makes the Framework create the role, an ARN or CloudFormation reference uses an existing role. When iam is omitted, the extension uses the function's role.
+           */
+          role:
+            | AwsLambdaRole
+            | {
+                name?: string | AwsCfFunction | AwsCfIf;
+                statements?: AwsIamPolicyStatements;
+                permissionsBoundary?: AwsArn;
+                /**
+                 * Managed policy ARNs attached to this extension's role.
+                 */
+                managedPolicies?: AwsArn[];
+                /**
+                 * IAM role path for this extension's role.
+                 */
+                path?: string;
+                tags?: {
+                  /**
+                   * This interface was referenced by `undefined`'s JSON-Schema definition
+                   * via the `patternProperty` "^(?!aws:)[\w./=+:\-_\x20]{1,128}$".
+                   */
+                  [k: string]: string | AwsCfFunction | AwsCfIf;
+                };
+              };
+        };
+      };
+    };
     /**
      * Lambda capacity provider definitions.
      * @since v4
