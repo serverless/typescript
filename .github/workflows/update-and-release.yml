@@ -184,6 +184,9 @@ jobs:
     needs: [resolveVersion, verify]
     if: github.ref == 'refs/heads/master' && github.event.inputs['dry-run'] != 'true'
     runs-on: ubuntu-latest
+    # npm trusted publishing for this package names this environment, and only
+    # master may use it.
+    environment: npm-publish
     permissions:
       contents: write # push the definitions commit and tag
       id-token: write # npm trusted publishing
