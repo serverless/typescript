@@ -4822,6 +4822,12 @@ export interface AWS {
          */
         securityGroupIds?: (AwsCfInstruction | AwsCfIf)[] | AwsCfSplit | AwsCfFindInMap;
         protocol?: string;
+        /**
+         * Give the sandbox's network connector a service-managed Elastic IP address in each subnet, for a known outbound IP address without a NAT gateway. The subnets need a route to an internet gateway.
+         * @see https://www.serverless.com/framework/docs/providers/aws/guide/sandboxes#elastic-ips
+         * @default false
+         */
+        elasticIp?: boolean;
       };
       iam?: {
         buildRole?:
@@ -4913,15 +4919,21 @@ export interface AWS {
      */
     [k: string]: {
       /**
-       * The file that starts the HTTP server, relative to the service directory (or the path inside a package.artifact zip).
+       * The file that starts the HTTP server, relative to the service directory (or the path inside a package.artifact zip). For Python, the file and the ASGI or WSGI application object: <path>.py:<name>, relative to module when set.
        * @example entry: src/server.ts
+       * @example entry: src/main.py:app
        */
       entry: string;
       /**
-       * Lambda runtime: Node.js 24 or newer. Defaults to provider.runtime when that is nodejs24.x or newer, else nodejs24.x.
+       * Lambda runtime: Node.js 24 or newer, or Python 3.15 or newer for a .py entry. Defaults to provider.runtime when that is a supported runtime of the entry's language, else nodejs24.x (python3.15 for a .py entry).
        * @default 'nodejs24.x'
        */
       runtime?: string;
+      /**
+       * Python only: the directory that becomes the root of the web app's zip, as module does for Python functions. entry and the requirements file are read from it.
+       * @example module: web
+       */
+      module?: string;
       /**
        * Lambda function name override: letters, digits, hyphens and underscores, up to 64 characters.
        * @default '<service>-<stage>-<key>'
@@ -4983,7 +4995,26 @@ export interface AWS {
           };
         };
       };
-      vpc?: AwsLambdaVpcConfig;
+      /**
+       * VPC configuration. Overrides provider.vpc.
+       */
+      vpc?: {
+        ipv6AllowedForDualStack?: boolean;
+        /**
+         * Security group IDs for the Lambda network interfaces.
+         */
+        securityGroupIds: (AwsCfInstruction | AwsCfIf)[] | AwsCfSplit | AwsCfFindInMap;
+        /**
+         * Subnet IDs where Lambda creates network interfaces.
+         */
+        subnetIds: (AwsCfInstruction | AwsCfIf)[] | AwsCfSplit | AwsCfFindInMap;
+        /**
+         * Give the web app's network connector a service-managed Elastic IP address in each subnet, for a known outbound IP address without a NAT gateway. The subnets need a route to an internet gateway.
+         * @see https://www.serverless.com/framework/docs/providers/aws/guide/web-apps#elastic-ips
+         * @default false
+         */
+        elasticIp?: boolean;
+      };
       kmsKeyArn?: AwsKmsArn;
       /**
        * Resource tags, merged over provider.tags. Values may be CloudFormation intrinsics.
@@ -5293,6 +5324,10 @@ export interface AwsLambdaCapacityProviderFunctionScaling {
  *     - subnet-yyyyyyyy
  */
 export interface AwsLambdaVpcConfig {
+  /**
+   * Not supported for functions or provider.vpc: set elasticIp on webApps.<name>.vpc or sandboxes.<name>.vpc.
+   */
+  elasticIp?: unknown;
   ipv6AllowedForDualStack?: boolean;
   /**
    * Security group IDs for the Lambda network interfaces.
