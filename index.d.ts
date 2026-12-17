@@ -961,14 +961,21 @@ export interface AWS {
                */
               consumptionMode?: string;
               /**
+               * Partial batch responses: the function returns the topic-partition and offset of each record that failed, so that Lambda delivers only part of the batch again. In stream mode Lambda reads the partition again from the failed record's offset; in the kafka event's queue mode it delivers only the failed records again. Needs provisioned mode (provisionedPollers). Removing the key leaves partial batch responses on for a deployed mapping; set it to false to turn them off.
+               * @see https://docs.aws.amazon.com/lambda/latest/dg/kafka-retry-configurations.html
+               * @example 'ReportBatchItemFailures'
+               */
+              functionResponseType?: "ReportBatchItemFailures" | false;
+              /**
                * Destination configuration for failed batches.
                */
               destinations?: {
                 /**
-                 * Destination target for failed batch records.
+                 * Destination target for failed batch records: an SQS queue, SNS topic or S3 bucket ARN, or, for kafka events in provisioned mode, kafka://<topic> in the same cluster.
                  */
                 onFailure:
                   | AwsArnString
+                  | string
                   | (
                       | {
                           arn: AwsCfFunction;
@@ -1132,6 +1139,33 @@ export interface AWS {
                * Kafka consumer group id for this mapping.
                */
               consumerGroupId?: string;
+              /**
+               * Partial batch responses: the function returns the topic-partition and offset of each record that failed, so that Lambda delivers only part of the batch again. In stream mode Lambda reads the partition again from the failed record's offset; in the kafka event's queue mode it delivers only the failed records again. Needs provisioned mode (provisionedPollers). Removing the key leaves partial batch responses on for a deployed mapping; set it to false to turn them off.
+               * @see https://docs.aws.amazon.com/lambda/latest/dg/kafka-retry-configurations.html
+               * @example 'ReportBatchItemFailures'
+               */
+              functionResponseType?: "ReportBatchItemFailures" | false;
+              /**
+               * Destination configuration for failed batches.
+               */
+              destinations?: {
+                /**
+                 * Destination target for failed batch records: an SQS queue, SNS topic or S3 bucket ARN, or, for kafka events in provisioned mode, kafka://<topic> in the same cluster.
+                 */
+                onFailure:
+                  | AwsArnString
+                  | string
+                  | (
+                      | {
+                          arn: AwsCfFunction;
+                          [k: string]: unknown;
+                        }
+                      | {
+                          arn: AwsArnString;
+                          [k: string]: unknown;
+                        }
+                    );
+              };
               filterPatterns?: FilterPatterns;
               /**
                * Provisioned mode for the event source mapping — dedicated event pollers with min/max bounds and optional poller group. Set to false to disable provisioned mode on an existing mapping.
@@ -2718,8 +2752,27 @@ export interface AWS {
      */
     deploymentPrefix?: string;
     /**
+     * What `serverless deploy` compares with the latest deployment to decide whether to deploy or skip.
+     * @see https://www.serverless.com/framework/docs/providers/aws/cli-reference/deploy#change-detection
+     * @example
+     * changeDetection:
+     *   ignoreEnvironment:
+     *     - SENTRY_RELEASE
+     */
+    changeDetection?: {
+      /**
+       * Names of environment variables whose values `serverless deploy` leaves out when it compares the service with the latest deployment. A deployment that differs only in these values is skipped. The next deployment that runs, or `serverless deploy --force`, deploys the current values.
+       * @see https://www.serverless.com/framework/docs/providers/aws/cli-reference/deploy#change-detection
+       * @example
+       * ignoreEnvironment:
+       *   - SENTRY_RELEASE
+       *   - DD_VERSION
+       */
+      ignoreEnvironment?: string[];
+    };
+    /**
      * Disable automatic CloudFormation rollback on failure.
-     * @default false
+     * @default false (true with `deploymentMode: express`)
      */
     disableRollback?: boolean;
     /**
@@ -3266,6 +3319,12 @@ export interface AWS {
      * @see https://www.serverless.com/framework/docs/providers/aws/guide/deploying#deployment-method
      */
     deploymentMethod?: "changesets" | "direct";
+    /**
+     * CloudFormation deployment mode. `express` ends each deploy, remove and rollback once CloudFormation has applied each resource's configuration, while resources may still be settling, and leaves rollback off unless `disableRollback: false` is set.
+     * @default 'standard'
+     * @see https://www.serverless.com/framework/docs/providers/aws/guide/deploying#express-mode
+     */
+    deploymentMode?: string;
     /**
      * Use legacy stack-managed deployment bucket behavior.
      * @since v4
